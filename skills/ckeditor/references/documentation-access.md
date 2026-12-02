@@ -14,7 +14,7 @@ a different task, so pick by the task at hand:
 | **Docs site (direct)** | Targeted reading of a known page — **fetch it as markdown** (swap `.html` → `.md`, see below). The source material, so **highest confidence** — and the only source with the full **API reference**. |
 | **`llms-full.txt`** | The guides in one file: fewest roundtrips, but a large token cost. **Guides/feature guides only — no API reference.** |
 | **TypeScript types (npm)** | API documentation as JSDoc, readable **offline** from `node_modules`; fastest for a quick class/method/config signature check. |
-| **`llms.txt`** | Product overview (capabilities, lineup, pricing). Not docs. |
+| **`llms.txt`** | Product overview (capabilities, lineup, pricing). Not docs. It is at <https://ckeditor.com/llms.txt>. The index of all docs guides is a different file: <https://ckeditor.com/docs/ckeditor5/llms.txt?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>. |
 
 ## Docs pages as markdown (`.md`)
 
