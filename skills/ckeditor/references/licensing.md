@@ -20,7 +20,7 @@
   self-hosted (npm/ZIP) vs cloud/CDN use, and `'GPL'` is self-hosted only. A
   mismatch throws `license-key-invalid-distribution-channel` in the console.
 - Development-domain / localhost allowances and key types vary — check the
-  current docs: `…/getting-started/licensing/license-key-and-activation`.
+  current docs: <https://ckeditor.com/docs/ckeditor5/latest/getting-started/licensing/license-key-and-activation.html?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
 
 ## Free trial & Customer Portal
 

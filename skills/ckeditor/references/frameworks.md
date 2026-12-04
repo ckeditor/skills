@@ -24,8 +24,23 @@ Official wrappers (detect the framework, then route to its doc):
 - **Angular** — `@ckeditor/ckeditor5-angular`
 - **Next.js** and **Nuxt** — meta-framework guides built on React/Vue.
 
-Find the current guide via `llms-full.txt` or the docs
-(`…/getting-started/integrations/<framework>`). Follow it rather than improvising.
+Do not guess the URL of a guide or build it from a pattern, because the paths of
+the guides change and a guessed URL returns 404. Open the start page of the docs
+instead and take the URL of the guide from its links:
+<https://ckeditor.com/docs/ckeditor5/latest/getting-started/index.html?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
+It links the guides of these wrappers for the npm and the CDN installation. Its
+links are relative to the page, so resolve them against the address of the page
+that you opened. For example, `installation/…` on the latest start page is
+`…/latest/getting-started/installation/…`. Tell this also to a sub-agent that
+opens the page. For the LTS edition or a pinned version, open the start page of
+that version, for example `…/lts-v47/getting-started/index.html`. Before v42
+there is no such page: open `…/<version>/index.html` and follow its links.
+Follow the guide rather than improvising.
+
+To find a guide that the start page does not link, read the index of all guides
+(latest docs only):
+<https://ckeditor.com/docs/ckeditor5/llms.txt?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
+Its links are relative to the address of the index.
 
 **Pass the editor _class_** to the wrapper component (e.g. `editor={ClassicEditor}`),
 **not** an instance and not a namespace object — a very common mistake.

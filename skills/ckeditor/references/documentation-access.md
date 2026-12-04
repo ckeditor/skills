@@ -14,7 +14,8 @@ a different task, so pick by the task at hand:
 | **Docs site (direct)** | Targeted reading of a known page — **fetch it as markdown** (swap `.html` → `.md`, see below). The source material, so **highest confidence** — and the only source with the full **API reference**. |
 | **`llms-full.txt`** | The guides in one file: fewest roundtrips, but a large token cost. **Guides/feature guides only — no API reference.** |
 | **TypeScript types (npm)** | API documentation as JSDoc, readable **offline** from `node_modules`; fastest for a quick class/method/config signature check. |
-| **`llms.txt`** | Product overview (capabilities, lineup, pricing). Not docs. |
+| **Index of all guides** (`docs/ckeditor5/llms.txt`) | The list of all guides with their links, in one small file. Best to find a guide when you do not know its URL. Latest docs only: <https://ckeditor.com/docs/ckeditor5/llms.txt?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>. |
+| **`llms.txt`** | Product overview (capabilities, lineup, pricing). Not docs. It is at <https://ckeditor.com/llms.txt>. |
 
 ## Docs pages as markdown (`.md`)
 
@@ -51,10 +52,10 @@ The skill is rooted at the **latest** release. Match the docs (and the sources
 above) to the project's version:
 
 - **Latest** (recommended default): <https://ckeditor.com/docs/ckeditor5/latest/index.html?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
-- **LTS** edition: versioned docs at `…/lts-v47/…`.
-- **Pinned older** version: version-numbered docs URLs (for example `…/42.0.0/…`).
+- **LTS** edition: versioned docs at `…/lts-v47/…`. Start at `…/lts-v47/getting-started/index.html` and follow its links.
+- **Pinned older** version: version-numbered docs URLs (for example `…/42.0.0/…`). The paths of the guides differ between versions, so do not guess them. Start at `…/<version>/index.html` and follow its links.
 
-**Kapa and `llms-full.txt` cover the latest docs only** — for LTS or a pinned
+**Kapa, `llms-full.txt` and the index of all guides cover the latest docs only** — for LTS or a pinned
 version, use the versioned docs-site URLs above. Recommend upgrading to latest
 where feasible; cross-version upgrades and breaking-change fixes are **out of
 scope** for this skill (the `ckeditor-update` skill covers them).
