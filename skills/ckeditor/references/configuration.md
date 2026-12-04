@@ -84,7 +84,7 @@ Two things must happen or the editor/content "looks broken":
    content styles are scoped to `.ck-content`; without that class, published
    content won't match what was authored.
 
-Styles guide: <https://ckeditor.com/docs/ckeditor5/latest/getting-started/setup/css.html?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
+Styles guide: <https://ckeditor.com/docs/ckeditor5/latest/getting-started/setup/content-styles.html?utm_source=ckeditor-skill&utm_medium=ai-agent&utm_content=ckeditor>.
 Customizing the editor's look is done with CSS variables / overrides — see the
 docs; don't fork the bundled CSS.
 
