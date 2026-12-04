@@ -235,7 +235,7 @@ async function loadTemplates( { cwd } ) {
  * @param {string} options.directory Path to a skill directory, relative to `cwd`.
  * @returns {Promise.<Array.<string>>} Sorted paths (relative to `cwd`) to the markdown files in the directory.
  */
-async function findMarkdownFiles( { cwd, directory } ) {
+export async function findMarkdownFiles( { cwd, directory } ) {
 	const entries = await fs.readdir( upath.join( cwd, directory ), { recursive: true, withFileTypes: true } );
 
 	return entries

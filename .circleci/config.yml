@@ -4,6 +4,9 @@ parameters:
   triggerCommitHash:
     type: string
     default: ""
+  isNightly:
+    type: boolean
+    default: false
   isRelease:
     type: boolean
     default: false
@@ -72,6 +75,17 @@ jobs:
       - run:
           name: Build the discovery artifacts
           command: npm run release:prepare-packages -- --compile-only --verbose
+
+  check_links:
+    docker:
+      - image: cimg/node:26.10.0
+    resource_class: small
+    steps:
+      - checkout
+      - bootstrap_repository_command
+      - run:
+          name: Check the links in the skills
+          command: pnpm run skills:check-links
 
   trigger_release_process:
     docker:
@@ -175,9 +189,12 @@ jobs:
 workflows:
   main:
     when:
-      not: << pipeline.parameters.isRelease >>
+      and:
+        - equal: [ false, << pipeline.parameters.isNightly >> ]
+        - equal: [ false, << pipeline.parameters.isRelease >> ]
     jobs:
       - tests
+      - check_links
       - trigger_release_process:
           requires:
             - tests
@@ -185,6 +202,17 @@ workflows:
             branches:
               only:
                 - master
+
+  # A link can break without any change in this repository, so a scheduled pipeline on `master` starts this workflow
+  # every night, with `isNightly` set to `true`. DevHub reports its failures on Slack.
+  nightly:
+    when:
+      and:
+        - equal: [ true, << pipeline.parameters.isNightly >> ]
+        - equal: [ false, << pipeline.parameters.isRelease >> ]
+    jobs:
+      - tests
+      - check_links
 
   release:
     when: << pipeline.parameters.isRelease >>
