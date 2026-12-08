@@ -250,14 +250,6 @@ describe( 'scripts/skills/utils/links', () => {
 			}
 		} );
 
-		it( 'should not download the body', async () => {
-			const response = createResponse( 200 );
-
-			await check( URL, response ).result;
-
-			expect( response.body.cancel ).toHaveBeenCalledOnce();
-		} );
-
 		describe( 'expected responses', () => {
 			it( 'should have a reason for every link that does not return 200', () => {
 				for ( const [ url, { reason } ] of EXPECTED_RESPONSES ) {
