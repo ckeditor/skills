@@ -1,0 +1,9 @@
+{
+	"name": "skills-evals-post-check",
+	"private": true,
+	"type": "module",
+	"description": "Builds the project of an eval run and examines in Chromium that a CKEditor 5 editor mounts.",
+	"dependencies": {
+		"playwright-core": "1.65.2"
+	}
+}

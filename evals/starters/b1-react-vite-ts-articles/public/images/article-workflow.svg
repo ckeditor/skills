@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" aria-labelledby="title">
+  <title id="title">The article stages: Draft, Review, and Published</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="240" fill="#f8fafc"/>
+  <g stroke-width="2">
+    <rect x="40" y="80" width="160" height="80" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="280" y="80" width="160" height="80" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <rect x="520" y="80" width="160" height="80" rx="12" fill="#d1fae5" stroke="#059669"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">
+    <text x="120" y="128" fill="#1e3a8a">Draft</text>
+    <text x="360" y="128" fill="#78350f">Review</text>
+    <text x="600" y="128" fill="#064e3b">Published</text>
+  </g>
+  <g stroke="#64748b" stroke-width="3" marker-end="url(#arrow)">
+    <line x1="206" y1="120" x2="272" y2="120"/>
+    <line x1="446" y1="120" x2="512" y2="120"/>
+  </g>
+</svg>

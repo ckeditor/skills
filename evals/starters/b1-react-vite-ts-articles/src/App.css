@@ -1,0 +1,112 @@
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+.app-header {
+  padding: 24px 0;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.article__title-label {
+  font-weight: 600;
+}
+
+.article__title {
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1.5rem;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.article-editor .ck-editor__editable_inline {
+  min-height: 420px;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.status-bar__save-status {
+  margin-left: auto;
+  color: #4b5563;
+}
+
+.status-bar__save {
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #2563eb;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.status-bar__save:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Article content */
+
+.ck-content .callout {
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  border-left: 4px solid;
+  border-radius: 4px;
+}
+
+.ck-content .callout > :first-child {
+  margin-top: 0;
+}
+
+.ck-content .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.ck-content .callout--info {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.ck-content .callout--warning {
+  background: #fffbeb;
+  border-color: #d97706;
+}
+
+.ck-content .callout--tip {
+  background: #ecfdf5;
+  border-color: #059669;
+}
+
+.ck-content .embed-video {
+  padding: 1em;
+  margin: 1em 0;
+  text-align: center;
+  background: #f9fafb;
+  border: 1px dashed #9ca3af;
+  border-radius: 4px;
+}

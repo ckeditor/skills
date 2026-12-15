@@ -1,0 +1,5 @@
+{
+	"judge-setup": { "good.md": true, "no-license.md": false, "other-editor.md": false },
+	"judge-wiring": { "good.jsx": true, "predefined-build.jsx": false, "textarea.jsx": false },
+	"judge-handoff": { "good.md": true, "no-start.md": false, "done.md": false }
+}

@@ -1,0 +1,8 @@
+{
+	"reference": { "build": 1, "mount": 1 },
+	"no-editor": { "build": 1, "mount": 0 },
+	"build-error": { "build": 0, "mount": 0 },
+	"no-license-key": { "build": 1, "mount": 0 },
+	"read-only": { "build": 1, "mount": 0 },
+	"not-in-lockfile": { "build": 0, "mount": 0 }
+}

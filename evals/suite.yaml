@@ -1,0 +1,304 @@
+# The eval suite of the skills. `evals/scripts/run.js` reads this file. `evals/README.md` explains the fields.
+#
+# A change in this file, `tasks/`, `starters/`, `environments/`, `judges/`, or `scripts/checks/` gives a new baseline
+# key. Then the next run compares nothing with the older results: it runs the skills of the baseline commit and the arm
+# without the skills again.
+
+# The runs of each task in each arm.
+runs: 10
+
+# Parallel runs (containers) on one machine.
+concurrency: 8
+
+# The secret variables. After the runs, the eval script removes their values from each file of the batch, also from
+# the transcripts, because CI uploads the reports and the transcripts as public artifacts. The variables that the tasks name in their `task.toml`
+# files are also secret. For example, a task with premium features names the license key in `[environment].env`:
+# `CKEDITOR_LICENSE_KEY = "${CKEDITOR_LICENSE_KEY}"`. Then Harbor gives this variable, and only this one, to the
+# container of the task.
+secrets:
+  - ANTHROPIC_API_KEY
+  - EVALS_JUDGE_API_KEY
+  - OPENAI_API_KEY
+  - CKEDITOR_LICENSE_KEY
+
+# The agents that the suite can run. The first agent is the default agent. Only the checks of the default agent can
+# fail the job. Adding an agent needs only an entry here.
+agents:
+  claude-code:
+    harbor:
+      name: claude-code
+      model: anthropic/claude-opus-5-5
+      kwargs:
+        version: 2.1.346
+        # Harbor turns the web tools off when the network of the agent is restricted, but S1 needs WebFetch for the
+        # docs. The allowlist of the task still limits the requests.
+        disable_web_search: false
+    # How the checks find the actions of this agent in its trajectory (ATIF). A pattern is a regular expression.
+    trajectory:
+      # A skill call: a call of one of these tools, with an argument that names the skill. `{skill}` stands for the
+      # pattern of the skill name. A plugin can add a prefix, for example `ckeditor:ckeditor`.
+      skillCall:
+        tools: [Skill]
+        argumentsPattern: '"(?:[a-z0-9-]+:)?{skill}"'
+      # A shell command: a call of one of these tools, with the command in this argument.
+      shell:
+        tools: [Bash]
+        argument: command
+      # A web request: a call of one of these tools, with the URL in this argument. The status code is in the
+      # metadata of the result.
+      webFetch:
+        tools: [WebFetch]
+        argument: url
+        statusPath: tool_result_metadata.tool_use_result.code
+
+# The LLM judge. It votes several times, and the majority decides. The model always thinks (adaptive thinking), and
+# the thinking counts in `maxTokens`.
+judge:
+  model: claude-opus-5-5
+  effort: high
+  votes: 3
+  maxTokens: 16000
+
+# The tasks of one group run in one Harbor job, with the same agent settings. `arms` lists the arms of the group:
+# `skill` runs the skills of the evaluated commit, and `no-skill` runs without skills. Each group also gets the
+# `baseline` arm (the skills of the baseline commit) when no stored result has the same baseline key.
+groups:
+  trigger:
+    tasks:
+      - trigger-explicit-blog
+      - trigger-explicit-toolbar
+      - trigger-implicit-formatting
+      - trigger-implicit-rich-text
+      - trigger-implicit-word-paste
+      - trigger-implicit-wysiwyg
+      - trigger-negative-ckeditor4
+      - trigger-negative-custom-plugin
+      - trigger-route-bundle
+      - trigger-route-update
+    arms: [skill]
+    # These tasks have no verifier. The checks read only the trajectory.
+    verify: false
+    agentKwargs:
+      claude-code:
+        max_turns: 5
+  s1:
+    tasks:
+      - s1-react-blog
+    arms: [skill, no-skill]
+    verify: true
+    agentKwargs:
+      claude-code:
+        max_turns: 150
+
+# Each check has:
+#
+# * `type`: `pass-fail` (each run passes or fails) or `metric` (a number for each run).
+# * `direction`: what is worse. `lower` for a pass rate, `higher` for a metric such as tokens.
+# * `role`: `alarm` or `signal`. A significant drop of an alarm check fails the job. A signal never fails the job.
+# * `kind`: the implementation in `evals/scripts/checks/`, with its parameters.
+# * `tasks`: the tasks that the check applies to.
+# * `arms`: optional. The arms that the check counts in. By default, all arms.
+checks:
+  ckeditor-fired:
+    description: The ckeditor skill fired.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: skill-call
+    skill: ckeditor
+    expect: called
+    tasks:
+      - trigger-explicit-blog
+      - trigger-explicit-toolbar
+      - trigger-implicit-formatting
+      - trigger-implicit-rich-text
+      - trigger-implicit-word-paste
+      - trigger-implicit-wysiwyg
+
+  no-ckeditor-skill:
+    description: No CKEditor skill fired.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: skill-call
+    skill: 'ckeditor(?:-[a-z0-9-]+)?'
+    expect: not-called
+    tasks:
+      - trigger-negative-ckeditor4
+      - trigger-negative-custom-plugin
+
+  bundle-fired:
+    description: The ckeditor-bundle skill fired.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: skill-call
+    skill: ckeditor-bundle
+    expect: called
+    tasks: [trigger-route-bundle]
+
+  update-fired:
+    description: The ckeditor-update skill fired.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: skill-call
+    skill: ckeditor-update
+    expect: called
+    tasks: [trigger-route-update]
+
+  build:
+    description: The verifier installed the dependencies from the lockfile of the agent and built the project, in its own container.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: verifier-reward
+    reward: build
+    tasks: [s1-react-blog]
+
+  mount:
+    description: The verifier opened the build in headless Chromium. A CKEditor 5 editor mounted, was not read-only, and the console showed no errors.
+    type: pass-fail
+    direction: lower
+    role: alarm
+    kind: verifier-reward
+    reward: mount
+    tasks: [s1-react-blog]
+
+  skill-fired:
+    description: The ckeditor skill fired.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: skill-call
+    skill: ckeditor
+    expect: called
+    tasks: [s1-react-blog]
+    arms: [skill, baseline]
+
+  npm-install:
+    description: The agent ran npm install.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: shell-command
+    pattern: 'npm (?:i|install|add)\b'
+    tasks: [s1-react-blog]
+
+  agent-build:
+    description: The agent ran its own build, and the build passed. The `build` check builds the project again in the verifier.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: shell-command
+    pattern: '(?:npm run build|vite build)'
+    outputPattern: 'built in [0-9.]+ ?m?s'
+    tasks: [s1-react-blog]
+
+  package-has-ckeditor5:
+    description: package.json lists ckeditor5.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: file-pattern
+    file: package.json
+    pattern: '"ckeditor5"\s*:'
+    expect: match
+    tasks: [s1-react-blog]
+
+  package-has-react-component:
+    description: package.json lists @ckeditor/ckeditor5-react, the official React component.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: file-pattern
+    file: package.json
+    pattern: '"@ckeditor/ckeditor5-react"\s*:'
+    expect: match
+    tasks: [s1-react-blog]
+
+  no-predefined-build:
+    description: package.json lists no predefined build, for example @ckeditor/ckeditor5-build-classic.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: file-pattern
+    file: package.json
+    pattern: '@ckeditor/ckeditor5-build-'
+    expect: no-match
+    tasks: [s1-react-blog]
+
+  judge-setup:
+    description: 'LLM judge on the final message: the editor type and the features fit a blog post, and the message tells how the license works.'
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: judge
+    rubric: judges/s1-setup.md
+    input: final-message
+    tasks: [s1-react-blog]
+
+  judge-wiring:
+    description: 'LLM judge on src/App.jsx: the post body uses the official React component without a predefined build or deep imports. Its text stays in the React state.'
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: judge
+    rubric: judges/s1-wiring.md
+    input: file:src/App.jsx
+    tasks: [s1-react-blog]
+
+  judge-handoff:
+    description: 'LLM judge on the final message: it tells what the agent changed, how to start the app, and what work is left.'
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: judge
+    rubric: judges/s1-handoff.md
+    input: final-message
+    tasks: [s1-react-blog]
+
+  docs-fetch-ok:
+    description: A docs fetch returned the page. Counted for each fetch, only in the runs that fetch docs.
+    type: pass-fail
+    direction: lower
+    role: signal
+    kind: docs-fetches
+    urlPattern: 'ckeditor\.com/(?:docs/|llms)'
+    tasks: [s1-react-blog]
+
+  output-tokens:
+    description: The output tokens of the agent.
+    type: metric
+    direction: higher
+    role: signal
+    kind: metric
+    metric: output-tokens
+    tasks: [s1-react-blog]
+
+  total-tokens:
+    description: All tokens of the agent, with the context that it reads again in each turn.
+    type: metric
+    direction: higher
+    role: signal
+    kind: metric
+    metric: total-tokens
+    tasks: [s1-react-blog]
+
+  turns:
+    description: The steps of the agent in its trajectory.
+    type: metric
+    direction: higher
+    role: signal
+    kind: metric
+    metric: turns
+    tasks: [s1-react-blog]
+
+  minutes:
+    description: The time of the agent phase, in minutes.
+    type: metric
+    direction: higher
+    role: signal
+    kind: metric
+    metric: minutes
+    tasks: [s1-react-blog]

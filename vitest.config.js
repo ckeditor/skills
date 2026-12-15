@@ -3,12 +3,17 @@
  * For licensing, see LICENSE.md.
  */
 
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig( {
 	test: {
 		include: [
 			'tests/**/*.js'
+		],
+		exclude: [
+			...configDefaults.exclude,
+			// Helpers of the tests, not tests.
+			'tests/**/_utils/**'
 		]
 	}
 } );

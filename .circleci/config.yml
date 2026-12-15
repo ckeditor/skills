@@ -10,6 +10,22 @@ parameters:
   isRelease:
     type: boolean
     default: false
+  # The parameters of the eval pipeline. See `evals/README.md`.
+  isEval:
+    type: boolean
+    default: false
+  # Only the pipelines that `trigger_evals` starts after a merge to `master` record their results in the history.
+  evalRecord:
+    type: boolean
+    default: false
+  # An agent from `evals/suite.yaml`. Empty for the default agent.
+  evalAgent:
+    type: string
+    default: ""
+  # Evaluate the skills of another branch or commit, for example an intentionally broken skill. Empty for this commit.
+  evalSkillsRef:
+    type: string
+    default: ""
 
 orbs:
   aws-cli: circleci/aws-cli@5.4.2
@@ -86,6 +102,100 @@ jobs:
       - run:
           name: Check the links in the skills
           command: pnpm run skills:check-links
+
+  trigger_evals:
+    docker:
+      - image: cimg/node:26.10.0
+    resource_class: small
+    steps:
+      - checkout
+      - bootstrap_repository_command
+      - run:
+          name: Start the evals if the commit changes the skills
+          command: node scripts/ci/trigger-evals.js --pipeline-definition-id cda2f869-539f-4213-94b1-04ac1121597b
+
+  evals:
+    # Harbor bind-mounts its log folders into the containers, and its network allowlists need nftables in the kernel of
+    # the Docker host. Thus the job needs a virtual machine, not a Docker executor.
+    machine:
+      image: ubuntu-2404:2026.11.1
+    # Harbor runs `concurrency` agents at the same time (`evals/suite.yaml`).
+    resource_class: xlarge
+    environment:
+      EVALS_HISTORY: /home/circleci/evals-history
+      EVALS_OUT: /home/circleci/evals-out
+    steps:
+      - checkout
+      - run:
+          name: Check out the commit that started the evals
+          command: |
+            #!/bin/bash
+
+            # A pipeline from `trigger_evals` evaluates the merged commit, also when a newer commit is on the branch.
+            if [ -n "<< pipeline.parameters.triggerCommitHash >>" ]; then
+              git checkout --quiet --detach "<< pipeline.parameters.triggerCommitHash >>"
+            fi
+      - run:
+          name: Install Node.js, pnpm, and the dependencies
+          command: |
+            #!/bin/bash
+
+            mkdir -p ~/node
+            curl -fsSL https://nodejs.org/dist/v26.10.0/node-v26.10.0-linux-x64.tar.xz | tar -xJ -C ~/node --strip-components 1
+            echo 'export PATH="$HOME/node/bin:$PATH"' >> "$BASH_ENV"
+            export PATH="$HOME/node/bin:$PATH"
+            npm install --global pnpm@12.8.2
+            pnpm install --frozen-lockfile
+      - run:
+          name: Install uv and Harbor
+          command: |
+            #!/bin/bash
+
+            curl -LsSf https://astral.sh/uv/0.13.15/install.sh | env UV_NO_MODIFY_PATH=1 sh
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+            "$HOME/.local/bin/uv" tool install harbor==0.28.0
+      - run:
+          name: Get the history of the results
+          command: scripts/ci/evals-history.sh fetch "$EVALS_HISTORY"
+      - run:
+          name: Run the evals
+          no_output_timeout: 90m
+          command: |
+            #!/bin/bash
+
+            args=( --history "$EVALS_HISTORY" --out "$EVALS_OUT" )
+
+            if [ -n "<< pipeline.parameters.evalAgent >>" ]; then
+              args+=( --agent "<< pipeline.parameters.evalAgent >>" )
+            fi
+
+            if [ -n "<< pipeline.parameters.evalSkillsRef >>" ]; then
+              git fetch --quiet origin "<< pipeline.parameters.evalSkillsRef >>"
+              args+=( --skills "$( git rev-parse FETCH_HEAD )" )
+            fi
+
+            if [ "<< pipeline.parameters.evalRecord >>" == "true" ]; then
+              args+=( --record )
+            fi
+
+            pnpm evals "${args[@]}"
+      - run:
+          name: Store the results in the history
+          when: always
+          command: |
+            #!/bin/bash
+
+            if [ "<< pipeline.parameters.evalRecord >>" == "true" ]; then
+              scripts/ci/evals-history.sh push "$EVALS_HISTORY" "Add the eval results of $( git rev-parse --short HEAD )."
+            fi
+      # The report and the files of the runs. The CircleCI project is public, so they are public too.
+      - store_artifacts:
+          path: /home/circleci/evals-out/bundle
+          destination: evals
+      - run:
+          name: Print the link to the report
+          when: always
+          command: echo "The report is https://output.circle-artifacts.com/output/job/${CIRCLE_WORKFLOW_JOB_ID}/artifacts/${CIRCLE_NODE_INDEX}/evals/report.html"
 
   trigger_release_process:
     docker:
@@ -192,12 +302,18 @@ workflows:
       and:
         - equal: [ false, << pipeline.parameters.isNightly >> ]
         - equal: [ false, << pipeline.parameters.isRelease >> ]
+        - equal: [ false, << pipeline.parameters.isEval >> ]
     jobs:
       - tests
       - check_links
       - trigger_release_process:
           requires:
             - tests
+          filters:
+            branches:
+              only:
+                - master
+      - trigger_evals:
           filters:
             branches:
               only:
@@ -213,6 +329,15 @@ workflows:
     jobs:
       - tests
       - check_links
+
+  # A merge to `master` that changes the skills starts this workflow through `trigger_evals`. A manual run starts it on
+  # any branch with `isEval` set to `true`. The job fails when an alarm check drops significantly or the batch is
+  # incomplete, and DevHub reports the failures on `master` on Slack. See `evals/README.md`.
+  evals:
+    when: << pipeline.parameters.isEval >>
+    jobs:
+      - evals:
+          context: ai/skills-evals
 
   release:
     when: << pipeline.parameters.isRelease >>

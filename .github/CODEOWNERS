@@ -2,6 +2,8 @@
 /.circleci/                          @ckeditor/ckeditor-5-platform
 /scripts/                            @ckeditor/ckeditor-5-platform
 /tests/                              @ckeditor/ckeditor-5-platform
+/evals/scripts/                      @ckeditor/ckeditor-5-platform
+/evals/environments/                 @ckeditor/ckeditor-5-platform
 /package.json                        @ckeditor/ckeditor-5-platform
 /pnpm-lock.yaml                      @ckeditor/ckeditor-5-platform
 /pnpm-workspace.yaml                 @ckeditor/ckeditor-5-platform
