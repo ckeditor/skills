@@ -65,6 +65,12 @@ export async function loadSuite( { cwd = EVALS_DIRECTORY } = {} ) {
 		if ( !agent.trajectory?.skillCall?.tools?.length || !agent.trajectory?.skillCall?.argumentsPattern ) {
 			problems.push( `The agent "${ name }" needs \`trajectory.skillCall.tools\` and \`trajectory.skillCall.argumentsPattern\`.` );
 		}
+
+		for ( const group of agent.groups ?? [] ) {
+			if ( !suite.groups?.[ group ] ) {
+				problems.push( `The agent "${ name }" lists the group "${ group }", which does not exist.` );
+			}
+		}
 	}
 
 	for ( const [ name, group ] of Object.entries( suite.groups ?? {} ) ) {

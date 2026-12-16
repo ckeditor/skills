@@ -37,7 +37,7 @@ The job uses the CircleCI context `ai/skills-evals`. The context has these varia
 | `ANTHROPIC_API_KEY` | The key of Claude Code, and of the judge when `EVALS_JUDGE_API_KEY` is not set. |
 | `EVALS_JUDGE_API_KEY` | Optional. A separate key for the judge. |
 | `OPENAI_API_KEY` | The key of Codex, for the runs with `evalAgent` set to `codex`. |
-| `EVALS_HISTORY_DEPLOY_KEY` | The deploy key of `ckeditor/skills-evals`, encoded in base64, with write access. Without it, a run has no history, and CI cannot record its results. |
+| `EVALS_HISTORY_DEPLOY_KEY` | The deploy key of `ckeditor/skills-evals`, encoded in base64, with write access. Without it, a run has no history, and CI cannot record its results. A key without write access stops the job at the start. |
 
 ## Run the evals on your machine
 
@@ -193,6 +193,7 @@ Add an entry to `agents` in `suite.yaml`:
 
 * `harbor`: the name of the agent in Harbor (`harbor agent list`), the model, and the agent settings (`harbor agent schema <name>`). Pin the version in `kwargs.version`.
 * `trajectory`: how the checks find the skill calls, the shell commands, and the web fetches of this agent in its trajectory.
+* `groups`: optional. The groups that the agent runs. By default, the agent runs all groups. For example, `codex` runs only the triggering prompts, because it only proves that a second agent works.
 
 Add the API key of the agent to the CircleCI context and to `secrets` in `suite.yaml`. Then run the evals with `--agent <name>` or with the CircleCI parameter `evalAgent`. The first agent in `suite.yaml` is the default agent. Only its checks can fail the job.
 

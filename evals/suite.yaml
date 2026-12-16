@@ -50,6 +50,22 @@ agents:
         tools: [WebFetch]
         argument: url
         statusPath: tool_result_metadata.tool_use_result.code
+  # The second agent. It proves that the suite works with another agent, so it runs only the triggering prompts.
+  codex:
+    groups: [trigger]
+    harbor:
+      name: codex
+      model: openai/gpt-6.2-sol
+      kwargs:
+        version: 0.177.4
+    trajectory:
+      # Codex has no skill tool. It reads the `SKILL.md` file of a skill with a shell command.
+      skillCall:
+        tools: [exec_command, shell, shell_command]
+        argumentsPattern: 'skills/{skill}/SKILL\.md'
+      shell:
+        tools: [exec_command, shell, shell_command]
+        argument: [cmd, command]
 
 # The LLM judge. It votes several times, and the majority decides. The model always thinks (adaptive thinking), and
 # the thinking counts in `maxTokens`.

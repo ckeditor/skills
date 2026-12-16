@@ -86,11 +86,13 @@ export function findSkillCalls( calls, agentTrajectory, skillPattern ) {
  */
 export function findShellCommands( calls, agentTrajectory ) {
 	const { tools = [], argument } = agentTrajectory.shell ?? {};
+	// The tools of one agent can name the argument differently, for example `cmd` and `command`.
+	const argumentNames = [ argument ].flat();
 
 	return calls
 		.filter( call => tools.includes( call.name ) )
 		.map( call => {
-			const command = call.arguments[ argument ];
+			const command = argumentNames.map( name => call.arguments[ name ] ).find( value => value !== undefined );
 
 			return {
 				command: Array.isArray( command ) ? command.join( ' ' ) : String( command ?? '' ),

@@ -106,7 +106,7 @@ async function main() {
 
 	const runs = options.runs ? Number( options.runs ) : suite.runs;
 	const concurrency = options.concurrency ? Number( options.concurrency ) : suite.concurrency;
-	const groups = selectGroups( suite );
+	const groups = selectGroups( suite, agentName );
 	const commit = git( [ 'rev-parse', 'HEAD' ] );
 	const branch = process.env.CIRCLE_BRANCH ?? git( [ 'rev-parse', '--abbrev-ref', 'HEAD' ] );
 	const createdAt = new Date().toISOString().replace( /\.\d+Z$/, 'Z' );
@@ -328,8 +328,11 @@ async function main() {
 	return verdict.failed ? 1 : 0;
 }
 
-function selectGroups( suite ) {
-	const groupNames = options.groups ? options.groups.split( ',' ) : Object.keys( suite.groups );
+// The groups of the batch: the groups in `--groups`, or else all groups of the agent (`groups` in its config, or else
+// all groups of the suite).
+function selectGroups( suite, agentName ) {
+	const agentGroups = suite.agents[ agentName ].groups ?? Object.keys( suite.groups );
+	const groupNames = options.groups ? options.groups.split( ',' ) : agentGroups;
 	const taskNames = options.tasks ? options.tasks.split( ',' ) : null;
 	const groups = [];
 
@@ -338,6 +341,10 @@ function selectGroups( suite ) {
 
 		if ( !group ) {
 			throw new Error( `The suite has no group "${ name }". Groups: ${ Object.keys( suite.groups ).join( ', ' ) }.` );
+		}
+
+		if ( !agentGroups.includes( name ) ) {
+			throw new Error( `The agent "${ agentName }" does not run the group "${ name }". Its groups: ${ agentGroups.join( ', ' ) }.` );
 		}
 
 		const tasks = taskNames ? group.tasks.filter( task => taskNames.includes( task ) ) : group.tasks;

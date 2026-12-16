@@ -18,14 +18,14 @@ REPOSITORY="git@github.com:ckeditor/skills-evals.git"
 BRANCH="eval-results"
 
 use_deploy_key() {
-	local key_file
+	KEY_FILE="$( mktemp )"
+	trap 'rm -f "$KEY_FILE"' EXIT
 
-	key_file="$( mktemp )"
-	printf '%s' "$EVALS_HISTORY_DEPLOY_KEY" | base64 --decode > "$key_file"
-	chmod 600 "$key_file"
+	chmod 600 "$KEY_FILE"
+	printf '%s' "$EVALS_HISTORY_DEPLOY_KEY" | base64 --decode > "$KEY_FILE"
 
 	# The checkout key of this repository is also for github.com, so Git must use only the deploy key.
-	export GIT_SSH_COMMAND="ssh -i $key_file -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+	export GIT_SSH_COMMAND="ssh -i $KEY_FILE -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 }
 
 case "${1:-}" in
@@ -40,13 +40,31 @@ case "${1:-}" in
 
 		use_deploy_key
 
-		if git ls-remote --exit-code --heads "$REPOSITORY" "$BRANCH" > /dev/null; then
+		# The exit code 2 means that the branch does not exist. Any other error, for example a wrong key, stops the job.
+		status=0
+		git ls-remote --exit-code --heads "$REPOSITORY" "$BRANCH" > /dev/null || status=$?
+
+		if [ "$status" -eq 0 ]; then
 			git clone --quiet --depth 1 --branch "$BRANCH" "$REPOSITORY" "$folder"
-		else
+		elif [ "$status" -eq 2 ]; then
 			# The first recorded batch creates the branch.
 			git init --quiet --initial-branch "$BRANCH" "$folder"
 			git -C "$folder" remote add origin "$REPOSITORY"
+			git -C "$folder" -c user.name=CKEditorBot -c user.email=ckeditor-bot@cksource.com \
+				commit --quiet --allow-empty --message "Start the history of the eval results."
+		else
+			echo "Cannot read $REPOSITORY with the deploy key in EVALS_HISTORY_DEPLOY_KEY." >&2
+			exit 1
 		fi
+
+		# A read-only key can read the history but not store the results. The dry run of a push makes GitHub check the
+		# write access, and it changes nothing. Thus a wrong key stops the job before the agents run.
+		if ! git -C "$folder" push --dry-run --quiet origin "HEAD:refs/heads/$BRANCH"; then
+			echo "The deploy key in EVALS_HISTORY_DEPLOY_KEY has no write access to $REPOSITORY." >&2
+			exit 1
+		fi
+
+		echo "The history has $( find "$folder/runs" -mindepth 1 -maxdepth 1 -type d 2> /dev/null | wc -l ) recorded batches, and the deploy key can write to it."
 		;;
 
 	push)

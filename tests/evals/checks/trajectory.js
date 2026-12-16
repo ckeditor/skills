@@ -95,6 +95,20 @@ describe( 'evals/scripts/checks/trajectory', () => {
 			expect( findSkillCalls( calls, { skillCall: { tools: [ 'Other' ], argumentsPattern: '{skill}' } }, 'ckeditor' ) ).to.have.length( 0 );
 		} );
 
+		it( 'should find the skills that Codex reads with shell commands, with the patterns of `suite.yaml`', () => {
+			const codex = {
+				skillCall: { tools: [ 'exec_command', 'shell', 'shell_command' ], argumentsPattern: 'skills/{skill}/SKILL\\.md' }
+			};
+			const codexCalls = readToolCalls( makeTrajectory( [
+				{ tool: 'exec_command', arguments: { cmd: 'sed -n \'1,200p\' /root/.agents/skills/ckeditor-update/SKILL.md' } },
+				{ tool: 'shell', arguments: { command: [ 'bash', '-lc', 'cat /root/.agents/skills/ckeditor-bundle/SKILL.md' ] } }
+			] ) );
+
+			expect( findSkillCalls( codexCalls, codex, 'ckeditor-update' ) ).to.have.length( 1 );
+			expect( findSkillCalls( codexCalls, codex, 'ckeditor-bundle' ) ).to.have.length( 1 );
+			expect( findSkillCalls( codexCalls, codex, 'ckeditor' ) ).to.have.length( 0 );
+		} );
+
 		it( 'should match a skill that an agent reads from a file, with a pattern on the path', () => {
 			const config = { skillCall: { tools: [ 'Read' ], argumentsPattern: 'skills/{skill}/SKILL\\.md' } };
 
@@ -112,6 +126,16 @@ describe( 'evals/scripts/checks/trajectory', () => {
 			expect( findShellCommands( calls, CLAUDE_CODE_TRAJECTORY ) ).to.deep.equal( [
 				{ command: 'npm run build', output: '✓ built in 812ms' }
 			] );
+		} );
+
+		it( 'should read the command from the first argument of the config that the call has', () => {
+			const calls = readToolCalls( makeTrajectory( [
+				{ tool: 'exec_command', arguments: { cmd: 'npm install ckeditor5' } },
+				{ tool: 'shell', arguments: { command: [ 'npm', 'run', 'build' ] } }
+			] ) );
+			const config = { shell: { tools: [ 'exec_command', 'shell' ], argument: [ 'cmd', 'command' ] } };
+
+			expect( findShellCommands( calls, config ).map( ( { command } ) => command ) ).to.deep.equal( [ 'npm install ckeditor5', 'npm run build' ] );
 		} );
 
 		it( 'should join a command that is an array', () => {

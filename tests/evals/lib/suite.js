@@ -32,6 +32,7 @@ describe( 'evals/scripts/lib/suite', () => {
 			const suite = await loadSuite();
 
 			expect( suite.defaultAgent ).to.equal( 'claude-code' );
+			expect( suite.agents.codex.groups ).to.deep.equal( [ 'trigger' ] );
 			expect( suite.groupOfTask.get( 's1-react-blog' ) ).to.equal( 's1' );
 			expect( suite.checks[ 'judge-setup' ].rubricText ).to.contain( 'PASS' );
 			expect( suite.alpha ).to.equal( 0.05 );
@@ -45,6 +46,7 @@ describe( 'evals/scripts/lib/suite', () => {
 					'concurrency: 2',
 					'agents:',
 					'  x:',
+					'    groups: [ g, missing-group ]',
 					'    harbor: { name: claude-code, model: m }',
 					'    trajectory: { skillCall: { tools: [ Skill ], argumentsPattern: "{skill}" } }',
 					'groups:',
@@ -59,6 +61,7 @@ describe( 'evals/scripts/lib/suite', () => {
 			const error = await loadSuite( { cwd: tempDir } ).catch( error => error );
 
 			expect( error.message ).to.contain( '`runs` must be a positive integer.' );
+			expect( error.message ).to.contain( 'The agent "x" lists the group "missing-group", which does not exist.' );
 			expect( error.message ).to.contain( 'The group "g" lists the arm "baseline".' );
 			expect( error.message ).to.contain( 'The group "g" lists the task "missing", but `tasks/missing/` does not exist.' );
 			expect( error.message ).to.contain( 'The check "c1" has the type "other".' );
