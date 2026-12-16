@@ -12,7 +12,7 @@ parameters:
     default: false
 
 orbs:
-  aws-cli: circleci/aws-cli@5.4.2
+  aws-cli: circleci/aws-cli@5.5.0
 
 commands:
   bootstrap_repository_command:
@@ -169,6 +169,7 @@ jobs:
           role_arn: ${AWS_OIDC_ROLE_ARN}
           region: us-east-1
           session_duration: "900"
+          oidc_token_version: v3
       - run:
           name: Verify AWS identity
           command: aws sts get-caller-identity
