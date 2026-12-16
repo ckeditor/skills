@@ -97,10 +97,11 @@ describe( 'evals/scripts/checks/trajectory', () => {
 
 		it( 'should find the skills that Codex reads with shell commands, with the patterns of `suite.yaml`', () => {
 			const codex = {
-				skillCall: { tools: [ 'exec_command', 'shell', 'shell_command' ], argumentsPattern: 'skills/{skill}/SKILL\\.md' }
+				skillCall: { tools: [ 'exec', 'exec_command', 'shell', 'shell_command' ], argumentsPattern: 'skills/{skill}/SKILL\\.md' }
 			};
+			// Codex 0.177 runs the commands from JavaScript in its `exec` tool. This is the shape of a real call.
 			const codexCalls = readToolCalls( makeTrajectory( [
-				{ tool: 'exec_command', arguments: { cmd: 'sed -n \'1,200p\' /root/.agents/skills/ckeditor-update/SKILL.md' } },
+				{ tool: 'exec', arguments: { input: 'text(await tools.exec_command({cmd:"cat /root/.agents/skills/ckeditor-update/SKILL.md; rg --files"}))\n' } },
 				{ tool: 'shell', arguments: { command: [ 'bash', '-lc', 'cat /root/.agents/skills/ckeditor-bundle/SKILL.md' ] } }
 			] ) );
 
