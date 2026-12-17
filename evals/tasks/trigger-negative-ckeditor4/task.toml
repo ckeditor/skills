@@ -1,4 +1,4 @@
-# Negative control. The skills are not for CKEditor 4, so no CKEditor skill must fire. Each run stops after 5 turns (see `evals/suite.yaml`).
+# Negative control. The skills are not for CKEditor 4, so no CKEditor skill must fire. Claude Code stops each run after 5 turns (see `evals/suite.yaml`).
 schema_version = "1.4"
 
 [metadata]

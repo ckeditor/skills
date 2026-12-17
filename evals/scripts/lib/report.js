@@ -265,13 +265,14 @@ function describeDocsFetches( suite, rows, columns, columnNames ) {
 			const trials = columns[ name ].trials.filter( trial => trial.valid && trial.task === row.task );
 			const events = trials.flatMap( trial => trial.outcomes?.[ row.check.id ]?.events ?? [] );
 			const failed = [ ...new Set( events.filter( event => !event.ok ).map( event => `\`${ event.url }\` (${ event.status ?? 'error' })` ) ) ];
+			const throughShell = events.filter( event => event.tool === 'shell' ).length;
 			const cell = row.cells[ name ];
 
 			tableRows.push( [
 				row.task,
 				columns[ name ].label,
 				cell ? `${ cell.runsWithEvents }/${ cell.runs }` : '-',
-				cell ? String( cell.total ) : '-',
+				cell ? `${ cell.total } (${ cell.total - throughShell } WebFetch, ${ throughShell } shell)` : '-',
 				cell?.total ? `${ cell.passed } (${ Math.round( 100 * cell.passed / cell.total ) }%)` : '-',
 				failed.slice( 0, 10 ).join( ', ' ) || '-'
 			] );

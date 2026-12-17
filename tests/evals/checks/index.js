@@ -163,6 +163,46 @@ describe( 'evals/scripts/checks', () => {
 				.to.include( { passed: 0, total: 0 } );
 		} );
 
+		it( 'should count the docs fetches of shell commands with the status that the probe gives', async () => {
+			const trial = makeS1Trial( 'good' );
+			const probe = vi.fn( async ( url, { follow } ) => url.includes( 'missing' ) ? 404 : ( follow ? 200 : 301 ) );
+
+			trial.trajectory = makeTrajectory( [
+				{ tool: 'WebFetch', arguments: { url: 'https://ckeditor.com/docs/a.md' }, metadata: { code: 200 } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL "https://ckeditor.com/docs/b.md" | head -40' } },
+				{ tool: 'Bash', arguments: { command: 'curl -s "https://ckeditor.com/docs/moved.md"' } },
+				{ tool: 'Bash', arguments: { command: 'curl -fsSL https://ckeditor.com/docs/missing.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://registry.npmjs.org/ckeditor5' } }
+			] );
+
+			const outcome = ( await evaluateChecks( { suite, agentTrajectory: CLAUDE_CODE_TRAJECTORY, trial, judge: null, probe } ) )[ 'docs-fetch-ok' ];
+
+			expect( outcome ).to.include( { passed: 2, total: 4 } );
+			expect( outcome.events.map( ( { url, status, ok, tool } ) => [ url.split( '/' ).pop(), status, ok, tool ] ) ).to.deep.equal( [
+				[ 'a.md', 200, true, 'web-fetch' ],
+				[ 'b.md', 200, true, 'shell' ],
+				[ 'moved.md', 301, false, 'shell' ],
+				[ 'missing.md', 404, false, 'shell' ]
+			] );
+			expect( probe ).to.have.been.calledWith( 'https://ckeditor.com/docs/moved.md', { follow: false } );
+		} );
+
+		it( 'should give an error when the run has shell fetches, but the probe is missing or fails', async () => {
+			const trial = makeS1Trial( 'good' );
+
+			trial.trajectory = makeTrajectory( [ { tool: 'Bash', arguments: { command: 'curl -sL https://ckeditor.com/docs/a.md' } } ] );
+
+			const withoutProbe = await evaluateChecks( { suite, agentTrajectory: CLAUDE_CODE_TRAJECTORY, trial, judge: null } );
+			const failingProbe = await evaluateChecks( {
+				suite, agentTrajectory: CLAUDE_CODE_TRAJECTORY, trial, judge: null, probe: async () => {
+					throw new Error( 'fetch failed' );
+				}
+			} );
+
+			expect( withoutProbe[ 'docs-fetch-ok' ].error ).to.equal( 'The run fetched docs with shell commands, but the check has no HTTP probe.' );
+			expect( failingProbe[ 'docs-fetch-ok' ].error ).to.equal( 'fetch failed' );
+		} );
+
 		it( 'should not count the skill check in the arm without skills', async () => {
 			const trial = { ...makeS1Trial( 'good' ), arm: 'no-skill' };
 			const outcomes = await evaluateChecks( { suite, agentTrajectory: CLAUDE_CODE_TRAJECTORY, trial, judge: null } );

@@ -71,6 +71,10 @@ export async function loadSuite( { cwd = EVALS_DIRECTORY } = {} ) {
 				problems.push( `The agent "${ name }" lists the group "${ group }", which does not exist.` );
 			}
 		}
+
+		if ( agent.turnLimitError && ( !agent.turnLimitError.type || !agent.turnLimitError.pattern ) ) {
+			problems.push( `The \`turnLimitError\` of the agent "${ name }" needs \`type\` and \`pattern\`.` );
+		}
 	}
 
 	for ( const [ name, group ] of Object.entries( suite.groups ?? {} ) ) {
@@ -82,6 +86,10 @@ export async function loadSuite( { cwd = EVALS_DIRECTORY } = {} ) {
 
 		if ( !group.arms?.includes( 'skill' ) ) {
 			problems.push( `The group "${ name }" must have the \`skill\` arm.` );
+		}
+
+		if ( group.stopAtTurnLimit !== undefined && typeof group.stopAtTurnLimit !== 'boolean' ) {
+			problems.push( `The group "${ name }" has a \`stopAtTurnLimit\` that is not \`true\` or \`false\`.` );
 		}
 
 		for ( const task of group.tasks ?? [] ) {

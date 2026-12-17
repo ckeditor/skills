@@ -33,6 +33,9 @@ describe( 'evals/scripts/lib/suite', () => {
 
 			expect( suite.defaultAgent ).to.equal( 'claude-code' );
 			expect( suite.agents.codex.groups ).to.deep.equal( [ 'trigger' ] );
+			expect( suite.agents[ 'claude-code' ].turnLimitError.type ).to.equal( 'NonZeroAgentExitCodeError' );
+			expect( suite.groups.trigger.stopAtTurnLimit ).to.equal( true );
+			expect( suite.groups.s1.stopAtTurnLimit ).to.equal( undefined );
 			expect( suite.groupOfTask.get( 's1-react-blog' ) ).to.equal( 's1' );
 			expect( suite.checks[ 'judge-setup' ].rubricText ).to.contain( 'PASS' );
 			expect( suite.alpha ).to.equal( 0.05 );
@@ -47,10 +50,11 @@ describe( 'evals/scripts/lib/suite', () => {
 					'agents:',
 					'  x:',
 					'    groups: [ g, missing-group ]',
+					'    turnLimitError: { type: NonZeroAgentExitCodeError }',
 					'    harbor: { name: claude-code, model: m }',
 					'    trajectory: { skillCall: { tools: [ Skill ], argumentsPattern: "{skill}" } }',
 					'groups:',
-					'  g: { tasks: [ a, missing ], arms: [ skill, baseline ] }',
+					'  g: { tasks: [ a, missing ], arms: [ skill, baseline ], stopAtTurnLimit: yes-please }',
 					'checks:',
 					'  c1: { type: other, direction: lower, role: alarm, kind: skill-call, skill: s, expect: called, tasks: [ a ] }',
 					'  c2: { type: metric, direction: higher, role: alarm, kind: metric, metric: turns, tasks: [ a ] }',
@@ -62,6 +66,8 @@ describe( 'evals/scripts/lib/suite', () => {
 
 			expect( error.message ).to.contain( '`runs` must be a positive integer.' );
 			expect( error.message ).to.contain( 'The agent "x" lists the group "missing-group", which does not exist.' );
+			expect( error.message ).to.contain( 'The `turnLimitError` of the agent "x" needs `type` and `pattern`.' );
+			expect( error.message ).to.contain( 'The group "g" has a `stopAtTurnLimit` that is not `true` or `false`.' );
 			expect( error.message ).to.contain( 'The group "g" lists the arm "baseline".' );
 			expect( error.message ).to.contain( 'The group "g" lists the task "missing", but `tasks/missing/` does not exist.' );
 			expect( error.message ).to.contain( 'The check "c1" has the type "other".' );

@@ -108,15 +108,71 @@ describe( 'evals/scripts/lib/harbor', () => {
 			expect( trials[ 0 ].rewards ).to.deep.equal( { build: 1, mount: 1 } );
 		} );
 
-		it( 'should count a run without a verifier as valid when its error still gives a valid result', async () => {
+		// The error of Claude Code at its turn limit, as `suite.yaml` declares it, and a real message of Harbor.
+		const turnLimitError = { type: 'NonZeroAgentExitCodeError', pattern: '"subtype":"error_max_turns"', log: 'agent/claude-code.txt' };
+		const turnLimitMessage = 'Command failed (exit 1): claude --max-turns 5 ... {"is_error":true,"num_turns":6,"subtype":"error_max_turns",' +
+			'"errors":["Reached maximum number of turns (5)"],"type":"result"}';
+
+		async function readOne( exception, { verify = false, stopAtTurnLimit = true, rewards = null } = {} ) {
 			await writeTrial( 't__a', {
 				task_name: 't', config: { agent: { skills: [ '/s' ] } },
-				exception_info: { exception_type: 'NonZeroAgentExitCodeError', exception_message: 'Max turns.', policy: { has_valid_reward: true } }
+				verifier_result: rewards ? { rewards } : null,
+				// Harbor grades these runs and calls their reward valid, but the evals do not.
+				exception_info: exception ? { ...exception, policy: { has_valid_reward: true } } : null
 			} );
 
-			const [ trial ] = await readTrials( { jobDir: tempDir, arms: [ { arm: 'skill', skillsDir: '/s' } ], verify: false } );
+			const [ trial ] = await readTrials( { jobDir: tempDir, arms: [ { arm: 'skill', skillsDir: '/s' } ], verify, stopAtTurnLimit, turnLimitError } );
+
+			return trial;
+		}
+
+		it( 'should count a run that stops at the turn limit as valid in a group that stops at the turn limit on purpose', async () => {
+			expect( ( await readOne( { exception_type: 'NonZeroAgentExitCodeError', exception_message: turnLimitMessage } ) ).valid ).to.equal( true );
+		} );
+
+		it( 'should find the turn limit in the log of the agent when the message of the error does not have it', async () => {
+			const exception = { exception_type: 'NonZeroAgentExitCodeError', exception_message: 'Command failed (exit 1): ... {"written_at":"x"}' };
+
+			expect( ( await readOne( exception ) ).valid ).to.equal( false );
+
+			await fs.writeFile( upath.join( tempDir, 't__a', 'agent', 'claude-code.txt' ), '{"type":"result","subtype":"error_max_turns","num_turns":6}\n' );
+
+			const [ trial ] = await readTrials( {
+				jobDir: tempDir, arms: [ { arm: 'skill', skillsDir: '/s' } ], verify: false, stopAtTurnLimit: true, turnLimitError
+			} );
 
 			expect( trial.valid ).to.equal( true );
+		} );
+
+		it( 'should not count a run that stops at the turn limit as valid in another group', async () => {
+			const trial = await readOne( { exception_type: 'NonZeroAgentExitCodeError', exception_message: turnLimitMessage }, { stopAtTurnLimit: false } );
+
+			expect( trial.valid ).to.equal( false );
+			expect( trial.problem ).to.match( /^NonZeroAgentExitCodeError: Command failed/ );
+		} );
+
+		it( 'should not count a run that timed out as valid, also when the verifier gave rewards', async () => {
+			const exception = { exception_type: 'AgentTimeoutError', exception_message: 'Agent execution timed out after 300 seconds' };
+
+			expect( ( await readOne( exception ) ).valid ).to.equal( false );
+
+			const verified = await readOne( exception, { verify: true, rewards: { build: 1, mount: 1 } } );
+
+			expect( verified.valid ).to.equal( false );
+			expect( verified.problem ).to.equal( 'AgentTimeoutError: Agent execution timed out after 300 seconds' );
+		} );
+
+		it( 'should not count another failure of the agent or an exhausted limit as valid', async () => {
+			expect( ( await readOne( { exception_type: 'NonZeroAgentExitCodeError', exception_message: 'Command failed (exit 1): crash' } ) ).valid )
+				.to.equal( false );
+			expect( ( await readOne( { exception_type: 'ContextWindowExceededError', exception_message: 'Context window exceeded' } ) ).valid )
+				.to.equal( false );
+		} );
+
+		it( 'should count a run without an error as valid', async () => {
+			expect( ( await readOne( null ) ).valid ).to.equal( true );
+			expect( ( await readOne( null, { verify: true } ) ).valid ).to.equal( false );
+			expect( ( await readOne( null, { verify: true, rewards: { build: 0, mount: 0 } } ) ).valid ).to.equal( true );
 		} );
 	} );
 } );

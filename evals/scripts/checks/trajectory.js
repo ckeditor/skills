@@ -101,6 +101,36 @@ export function findShellCommands( calls, agentTrajectory ) {
 		} );
 }
 
+const FETCH_COMMAND_PATTERN = /\b(?:curl|wget)\b/;
+// A URL can have `&`, so a single `&` does not divide the commands.
+const COMMAND_SEPARATOR_PATTERN = /\|\|?|;|&&|\n/;
+const URL_PATTERN = /https?:\/\/[^\s"'`<>|;)\\]+/g;
+// curl follows redirects only with `-L` (also in a group such as `-fsSL`) or `--location`. wget always follows them.
+const FOLLOW_PATTERN = /(?:^|\s)-[a-zA-Z]*L[a-zA-Z]*(?=\s|$)|--location\b|\bwget\b/;
+
+/**
+ * Returns the URLs that the agent fetched with `curl` or `wget` in its shell commands, and whether the command
+ * follows redirects. It reads each command of a pipeline or a list separately. The trajectory has no HTTP status of
+ * a shell command, so the check repeats the request. A URL with a shell variable or a brace cannot be repeated, so it
+ * is left out.
+ *
+ * @param {Array<object>} calls From `readToolCalls()`.
+ * @param {object} agentTrajectory The `trajectory` config of the agent in `suite.yaml`.
+ * @returns {Array<{url: string, follow: boolean}>}
+ */
+export function findShellFetches( calls, agentTrajectory ) {
+	return findShellCommands( calls, agentTrajectory )
+		.flatMap( ( { command } ) => command.split( COMMAND_SEPARATOR_PATTERN ) )
+		.filter( segment => FETCH_COMMAND_PATTERN.test( segment ) )
+		.flatMap( segment => {
+			const follow = FOLLOW_PATTERN.test( segment );
+
+			return ( segment.match( URL_PATTERN ) ?? [] )
+				.filter( url => !/[${}]/.test( url ) )
+				.map( url => ( { url, follow } ) );
+		} );
+}
+
 /**
  * Returns the web fetches of the agent. A fetch is successful when it did not fail and its status code, if the
  * trajectory has one, is under 400.

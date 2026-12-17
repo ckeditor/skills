@@ -6,9 +6,9 @@ This folder holds the automated evals of the skills. An eval gives a prompt to a
 
 | Eval | Tasks | Checks | Role |
 |---|---|---|---|
-| Triggering | `trigger-*`: 10 short prompts (explicit, implicit, negative, routing). Each run stops after 5 turns. | Which skill fired, from the trajectory. | Alarm |
+| Triggering | `trigger-*`: 10 short prompts (explicit, implicit, negative, routing). Claude Code stops each run after 5 turns. Codex has no turn limit, so its runs end when it finishes the task, within the time limit of 5 minutes. | Which skill fired, from the trajectory. | Alarm |
 | S1 (React and npm) | `s1-react-blog`: add CKEditor 5 to the post body of a React blog admin. | The verifier installs, builds, and mounts the editor in headless Chromium. Code checks, transcript checks, and three LLM judges. | Alarm for the build and the mount, signal for the rest |
-| Docs fetches | `s1-react-blog` | The share of successful docs fetches. It counts each fetch, only in the runs that fetch docs. | Signal |
+| Docs fetches | `s1-react-blog` | The share of successful docs fetches, through WebFetch, curl, or wget. It counts each fetch, only in the runs that fetch docs. | Signal |
 | Cost | `s1-react-blog` | Tokens, turns (steps of the agent), and minutes. | Signal (reported, not tested) |
 
 Each task runs 10 times in each arm. These are the arms:
@@ -79,7 +79,7 @@ These are the options of `pnpm evals`:
 | `--network <mode>` | `allowlist` | `open` gives the containers the public network. Use it only when Docker cannot enforce an allowlist (see "Known problems"). |
 | `--no-judge` | Off | Skip the checks of the LLM judge. |
 | `--env-file <file>` | None | A `.env` file with the API keys. |
-| `--out <dir>` | `evals/.out/<batch ID>` | The output folder. |
+| `--out <dir>` | `evals/.out/<batch ID>` | The output folder. It must be new or empty, because Harbor continues a job in an existing folder. |
 
 The exit code is 0 when the batch passes, 1 when it fails, and 2 when the script could not run.
 
@@ -99,7 +99,7 @@ The report has these parts:
 * **Metrics.** The median of each metric in each column. Metrics are not tested.
 * **Docs fetches.** The runs with docs fetches, the fetches, the successful fetches, and the URLs that failed.
 * **Trend of the recorded runs on master.** The pass rate of each check in the last 10 recorded runs. A regression that becomes the new baseline stays visible here. A † marks the first run with a new baseline key.
-* **Incomplete runs.** The runs that are missing, the runs without a valid result (for example after an API error), and the checks that could not run.
+* **Incomplete runs.** The runs that are missing, the runs without a valid result, the checks that could not run, and the Harbor jobs that failed. A run has no valid result when the agent stopped early, for example after an API error, at the time limit of its task, or at a limit of the model. Only the triggering runs of Claude Code stop at their turn limit on purpose, and these runs are valid.
 * **Checks.** What each check examines.
 * **Runs of this batch.** Each run with its result, its failed checks, and a link to its folder.
 
@@ -166,7 +166,7 @@ Thus a change of the model, the agent version, or the suite makes the next batch
 | `file-pattern` | `file`, `pattern`, `expect` (`match` or `no-match`) | The file of the project after the run matches the pattern, or does not match it. |
 | `verifier-reward` | `reward` | The verifier of the task gave the reward 1. |
 | `judge` | `rubric` (a file in `judges/`), `input` (`final-message` or `file:<path>`) | The majority of the votes of the LLM judge is PASS. |
-| `docs-fetches` | `urlPattern` | A fetch of a matching URL succeeded. It counts each fetch. |
+| `docs-fetches` | `urlPattern` | A fetch of a matching URL succeeded. It counts each fetch. The trajectory has no HTTP status of a `curl` or `wget` command, so the check repeats such a fetch after the run, with the same redirect behavior and without the tracking parameters. |
 | `metric` | `metric` (`output-tokens`, `total-tokens`, `turns`, or `minutes`) | A metric does not pass or fail. |
 
 A new check changes the baseline key, so the next run on `master` runs the baselines again.
@@ -184,7 +184,7 @@ A scenario is a Harbor task in `tasks/<name>/`.
 3. Add `tasks/<task>/instruction.md` with the prompt.
 4. To build and examine the project in a container, add `tests/Dockerfile` and `tests/test.sh` as in `tasks/s1-react-blog/`. `test.sh` writes the rewards to `/logs/verifier/reward.json`. Add a correct solution in `solution/solve.sh`.
 5. For each reward of the verifier, add broken variants to `selftest/verifier/<task>/` and the expected rewards to `selftest/verifier/<task>/expected.json`. Run `pnpm evals:selftest`.
-6. Add the task to a group in `suite.yaml`, or add a group. A group has its tasks, its arms, and the agent settings of its tasks, for example `max_turns`.
+6. Add the task to a group in `suite.yaml`, or add a group. A group has its tasks, its arms, and the agent settings of its tasks, for example `max_turns`. When the runs of a group stop at the turn limit on purpose, set `stopAtTurnLimit: true`. In the other groups, a run that reaches the turn limit is not valid.
 7. Add the checks of the task.
 
 ## Add an agent
@@ -194,6 +194,7 @@ Add an entry to `agents` in `suite.yaml`:
 * `harbor`: the name of the agent in Harbor (`harbor agent list`), the model, and the agent settings (`harbor agent schema <name>`). Pin the version in `kwargs.version`.
 * `trajectory`: how the checks find the skill calls, the shell commands, and the web fetches of this agent in its trajectory.
 * `groups`: optional. The groups that the agent runs. By default, the agent runs all groups. For example, `codex` runs only the triggering prompts, because it only proves that a second agent works.
+* `turnLimitError`: optional. How the agent ends a run at its turn limit: the type of the error in Harbor, and a pattern that the message of the error or the log of the agent contains. Without it, a run that ends with an error is never valid.
 
 Add the API key of the agent to the CircleCI context and to `secrets` in `suite.yaml`. Then run the evals with `--agent <name>` or with the CircleCI parameter `evalAgent`. The first agent in `suite.yaml` is the default agent. Only its checks can fail the job.
 

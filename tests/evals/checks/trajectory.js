@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	countAgentSteps,
 	findShellCommands,
+	findShellFetches,
 	findSkillCalls,
 	findWebFetches,
 	readFinalMessage,
@@ -143,6 +144,45 @@ describe( 'evals/scripts/checks/trajectory', () => {
 			const calls = readToolCalls( makeTrajectory( [ { tool: 'shell', arguments: { command: [ 'bash', '-lc', 'npm i' ] } } ] ) );
 
 			expect( findShellCommands( calls, { shell: { tools: [ 'shell' ], argument: 'command' } } )[ 0 ].command ).to.equal( 'bash -lc npm i' );
+		} );
+	} );
+
+	describe( 'findShellFetches()', () => {
+		it( 'should find the URLs of curl and wget, and whether each command of a pipeline or a list follows redirects', () => {
+			const calls = readToolCalls( makeTrajectory( [
+				{ tool: 'Bash', arguments: { command: 'curl -sL -H "Accept: text/markdown" "https://ckeditor.com/docs/a.md?utm_source=x" | head -50' } },
+				{ tool: 'Bash', arguments: { command: 'curl -s https://ckeditor.com/docs/b.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl --location \'https://ckeditor.com/llms.txt\'; curl -fsS https://ckeditor.com/docs/c.md' } },
+				{ tool: 'Bash', arguments: { command: 'wget -qO- https://ckeditor.com/docs/d.md' } },
+				{ tool: 'Bash', arguments: { command: 'npm view ckeditor5 && echo https://ckeditor.com/docs/e.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL "https://ckeditor.com/docs/f.md?a=1&b=2" | grep "https://ckeditor.com/docs/g.md"' } }
+			] ) );
+
+			expect( findShellFetches( calls, CLAUDE_CODE_TRAJECTORY ) ).to.deep.equal( [
+				{ url: 'https://ckeditor.com/docs/a.md?utm_source=x', follow: true },
+				{ url: 'https://ckeditor.com/docs/b.md', follow: false },
+				{ url: 'https://ckeditor.com/llms.txt', follow: true },
+				{ url: 'https://ckeditor.com/docs/c.md', follow: false },
+				{ url: 'https://ckeditor.com/docs/d.md', follow: true },
+				{ url: 'https://ckeditor.com/docs/f.md?a=1&b=2', follow: true }
+			] );
+		} );
+
+		it( 'should leave out a URL with a shell variable, because the check cannot repeat it', () => {
+			const calls = readToolCalls( makeTrajectory( [
+				{ tool: 'Bash', arguments: { command: 'for p in a b; do curl -sL "https://ckeditor.com/docs/$p.md"; done' } }
+			] ) );
+
+			expect( findShellFetches( calls, CLAUDE_CODE_TRAJECTORY ) ).to.deep.equal( [] );
+		} );
+
+		it( 'should find the URLs in the JavaScript of the exec tool of Codex', () => {
+			const codex = { shell: { tools: [ 'exec' ], argument: [ 'input', 'cmd' ] } };
+			const calls = readToolCalls( makeTrajectory( [
+				{ tool: 'exec', arguments: { input: 'text(await tools.exec_command({cmd:"curl -fsSL \'https://ckeditor.com/docs/cs/llms.txt\' | rg -i bundle"}))\n' } }
+			] ) );
+
+			expect( findShellFetches( calls, codex ) ).to.deep.equal( [ { url: 'https://ckeditor.com/docs/cs/llms.txt', follow: true } ] );
 		} );
 	} );
 

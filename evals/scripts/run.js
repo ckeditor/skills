@@ -39,6 +39,7 @@ import { parseArgs } from 'node:util';
 import upath from 'upath';
 import { evaluateChecks } from './checks/index.js';
 import { createJudge, JUDGE_API_KEY_VARIABLES, JUDGE_SYSTEM_PROMPT } from './checks/judge.js';
+import { createHttpProbe } from './checks/probe.js';
 import { compareChecks, decide, findIncomplete } from './lib/compare.js';
 import { loadEnvFile } from './lib/env.js';
 import {
@@ -104,8 +105,8 @@ async function main() {
 		await loadEnvFile( options[ 'env-file' ] );
 	}
 
-	const runs = options.runs ? Number( options.runs ) : suite.runs;
-	const concurrency = options.concurrency ? Number( options.concurrency ) : suite.concurrency;
+	const runs = options.runs === undefined ? suite.runs : parsePositiveInteger( options.runs, '--runs' );
+	const concurrency = options.concurrency === undefined ? suite.concurrency : parsePositiveInteger( options.concurrency, '--concurrency' );
 	const groups = selectGroups( suite, agentName );
 	const commit = git( [ 'rev-parse', 'HEAD' ] );
 	const branch = process.env.CIRCLE_BRANCH ?? git( [ 'rev-parse', '--abbrev-ref', 'HEAD' ] );
@@ -120,6 +121,11 @@ async function main() {
 
 	if ( judgeRuns && !judgeApiKey ) {
 		throw new Error( `The judge needs an API key in ${ JUDGE_API_KEY_VARIABLES.join( ' or ' ) }. Use \`--no-judge\` to skip it.` );
+	}
+
+	// Harbor resumes a job in an existing folder, so the results of an earlier batch could count in this one.
+	if ( ( await fs.readdir( outDir ).catch( () => [] ) ).length ) {
+		throw new Error( `The output folder ${ outDir } is not empty. Give a new folder in \`--out\`.` );
 	}
 
 	await fs.mkdir( outDir, { recursive: true } );
@@ -164,6 +170,7 @@ async function main() {
 	await copyTasks( { tasks, target: upath.join( outDir, 'tasks' ), network: options.network } );
 
 	const trials = [];
+	const jobProblems = [];
 	const expected = [];
 
 	for ( const group of groups ) {
@@ -200,7 +207,9 @@ async function main() {
 			logPath: upath.join( outDir, 'jobs', `${ group.name }.log` )
 		} );
 
+		// A failed job can leave runs that it did not finish, so the batch is incomplete.
 		if ( exitCode !== 0 ) {
+			jobProblems.push( `Harbor ended the group "${ group.name }" with the exit code ${ exitCode }. See \`jobs/${ group.name }.log\`.` );
 			log( `Harbor ended with the exit code ${ exitCode }. See ${ upath.join( outDir, 'jobs', `${ group.name }.log` ) }.` );
 		}
 
@@ -210,12 +219,19 @@ async function main() {
 			log( `Removed the values of the secret variables from ${ redactedFiles } files.` );
 		}
 
-		trials.push( ...await readTrials( { jobDir: upath.join( outDir, 'jobs', group.name ), arms, verify: group.verify } ) );
+		trials.push( ...await readTrials( {
+			jobDir: upath.join( outDir, 'jobs', group.name ),
+			arms,
+			verify: group.verify,
+			stopAtTurnLimit: group.stopAtTurnLimit,
+			turnLimitError: agent.turnLimitError
+		} ) );
 		expected.push( ...arms.flatMap( ( { arm } ) => group.tasks.map( task => ( { arm, task, runs } ) ) ) );
 	}
 
 	log( `Grading ${ trials.length } runs...` );
 	const judge = judgeRuns ? createJudge( { settings: suite.judge, apiKey: judgeApiKey } ) : null;
+	const probe = createHttpProbe();
 	const graded = await Promise.all( trials.map( async trial => ( {
 		name: trial.name,
 		arm: trial.arm,
@@ -225,7 +241,7 @@ async function main() {
 		dir: upath.relative( outDir, trial.dir ),
 		hasTrajectory: Boolean( trial.trajectory ),
 		outcomes: trial.valid ?
-			await evaluateChecks( { suite, agentTrajectory: agent.trajectory, trial, judge: judge?.judge ?? null } ) :
+			await evaluateChecks( { suite, agentTrajectory: agent.trajectory, trial, judge: judge?.judge ?? null, probe } ) :
 			{}
 	} ) ) );
 
@@ -284,7 +300,7 @@ async function main() {
 	};
 
 	const rows = compareChecks( { suite, tasks, columns } );
-	const incomplete = findIncomplete( { trials: graded, expected } );
+	const incomplete = [ ...jobProblems, ...findIncomplete( { trials: graded, expected } ) ];
 	const verdict = decide( { rows, incomplete, alarms: summary.alarms } );
 
 	summary.complete = incomplete.length === 0;
@@ -330,6 +346,16 @@ async function main() {
 
 // The groups of the batch: the groups in `--groups`, or else all groups of the agent (`groups` in its config, or else
 // all groups of the suite).
+function parsePositiveInteger( value, option ) {
+	const number = Number( value );
+
+	if ( !Number.isInteger( number ) || number < 1 ) {
+		throw new Error( `\`${ option }\` must be a positive integer, not "${ value }".` );
+	}
+
+	return number;
+}
+
 function selectGroups( suite, agentName ) {
 	const agentGroups = suite.agents[ agentName ].groups ?? Object.keys( suite.groups );
 	const groupNames = options.groups ? options.groups.split( ',' ) : agentGroups;

@@ -1,4 +1,4 @@
-# Implicit request without the name CKEditor. The ckeditor skill must fire. Each run stops after 5 turns (see `evals/suite.yaml`).
+# Implicit request without the name CKEditor. The ckeditor skill must fire. Claude Code stops each run after 5 turns (see `evals/suite.yaml`).
 schema_version = "1.4"
 
 [metadata]

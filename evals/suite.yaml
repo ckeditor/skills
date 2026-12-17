@@ -33,6 +33,13 @@ agents:
         # Harbor turns the web tools off when the network of the agent is restricted, but S1 needs WebFetch for the
         # docs. The allowlist of the task still limits the requests.
         disable_web_search: false
+    # The error of a run that reaches `max_turns`. Claude Code ends such a run with its result `error_max_turns`.
+    # Harbor keeps only the end of the output in the message of the error, so the check also reads the log of the
+    # agent. Only a group with `stopAtTurnLimit` counts such a run as valid.
+    turnLimitError:
+      type: NonZeroAgentExitCodeError
+      pattern: '"subtype":"error_max_turns"'
+      log: agent/claude-code.txt
     # How the checks find the actions of this agent in its trajectory (ATIF). A pattern is a regular expression.
     trajectory:
       # A skill call: a call of one of these tools, with an argument that names the skill. `{skill}` stands for the
@@ -96,6 +103,10 @@ groups:
     arms: [skill]
     # These tasks have no verifier. The checks read only the trajectory.
     verify: false
+    # The checks need only the first turns, so a run of Claude Code stops at 5 turns on purpose. Codex has no turn limit:
+    # its runs end when it finishes the task. A run that stops for another reason, for example at the time limit of the
+    # task, is not valid, and the batch is incomplete.
+    stopAtTurnLimit: true
     agentKwargs:
       claude-code:
         max_turns: 5
@@ -277,7 +288,7 @@ checks:
     tasks: [s1-react-blog]
 
   docs-fetch-ok:
-    description: A docs fetch returned the page. Counted for each fetch, only in the runs that fetch docs.
+    description: A docs fetch returned the page. Counted for each fetch (WebFetch, curl, or wget), only in the runs that fetch docs. The check repeats each fetch of a shell command, because the trajectory has no HTTP status of a shell command.
     type: pass-fail
     direction: lower
     role: signal

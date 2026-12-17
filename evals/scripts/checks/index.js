@@ -9,6 +9,7 @@ import { checksFor } from '../lib/suite.js';
 import {
 	countAgentSteps,
 	findShellCommands,
+	findShellFetches,
 	findSkillCalls,
 	findWebFetches,
 	readFinalMessage,
@@ -25,15 +26,17 @@ import {
  * @param {object} options.agentTrajectory The `trajectory` config of the agent in `suite.yaml`.
  * @param {object} options.trial A run from `readTrials()`.
  * @param {function|null} options.judge Gets `{ check, input }` and returns `{ passed, votes }`. `null` skips the judge.
+ * @param {function|null} [options.probe] Gives the HTTP status of a URL, for the docs fetches of shell commands. See
+ * `createHttpProbe()`.
  * @returns {Promise<object>} The outcomes by check ID.
  */
-export async function evaluateChecks( { suite, agentTrajectory, trial, judge } ) {
+export async function evaluateChecks( { suite, agentTrajectory, trial, judge, probe = null } ) {
 	const outcomes = {};
 	const calls = trial.trajectory ? readToolCalls( trial.trajectory ) : null;
 
 	for ( const check of checksFor( suite, trial.task, trial.arm ) ) {
 		try {
-			outcomes[ check.id ] = await evaluateCheck( { check, agentTrajectory, trial, calls, judge } );
+			outcomes[ check.id ] = await evaluateCheck( { check, agentTrajectory, trial, calls, judge, probe } );
 		} catch ( error ) {
 			outcomes[ check.id ] = { error: error.message };
 		}
@@ -42,7 +45,7 @@ export async function evaluateChecks( { suite, agentTrajectory, trial, judge } )
 	return outcomes;
 }
 
-async function evaluateCheck( { check, agentTrajectory, trial, calls, judge } ) {
+async function evaluateCheck( { check, agentTrajectory, trial, calls, judge, probe } ) {
 	switch ( check.kind ) {
 		case 'skill-call': {
 			const called = findSkillCalls( requireCalls( calls ), agentTrajectory, check.skill ).length > 0;
@@ -79,7 +82,20 @@ async function evaluateCheck( { check, agentTrajectory, trial, calls, judge } ) 
 
 		case 'docs-fetches': {
 			const pattern = new RegExp( check.urlPattern );
-			const fetches = findWebFetches( requireCalls( calls ), agentTrajectory ).filter( ( { url } ) => pattern.test( url ) );
+			const fetches = findWebFetches( requireCalls( calls ), agentTrajectory )
+				.filter( ( { url } ) => pattern.test( url ) )
+				.map( fetch => ( { ...fetch, tool: 'web-fetch' } ) );
+
+			for ( const { url, follow } of findShellFetches( calls, agentTrajectory ).filter( ( { url } ) => pattern.test( url ) ) ) {
+				if ( !probe ) {
+					throw new Error( 'The run fetched docs with shell commands, but the check has no HTTP probe.' );
+				}
+
+				const status = await probe( url, { follow } );
+
+				// Without redirects, a redirect status means that the agent got no page.
+				fetches.push( { url, status, ok: status >= 200 && status < 300, tool: 'shell' } );
+			}
 
 			return { passed: fetches.filter( fetch => fetch.ok ).length, total: fetches.length, events: fetches };
 		}

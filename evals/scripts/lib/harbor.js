@@ -171,13 +171,19 @@ export async function runHarborJob( { configPath, envFile, logPath } ) {
 /**
  * Reads the trials of a finished job. A trial gets its arm from the skills of its agent.
  *
+ * A trial is valid only when the agent finished without an error, and its verifier, if the group has one, gave the
+ * rewards. Harbor also grades a run that timed out or reached a limit, but such a run is not valid here: it makes the
+ * batch incomplete. The only exception is the turn limit in a group whose runs stop at the turn limit on purpose.
+ *
  * @param {object} options
  * @param {string} options.jobDir
  * @param {Array<{arm: string, skillsDir: string|null}>} options.arms
  * @param {boolean} options.verify Whether the group has a verifier.
+ * @param {boolean} [options.stopAtTurnLimit] Whether the runs of the group stop at the turn limit on purpose.
+ * @param {object} [options.turnLimitError] The error of the agent at its turn limit: `{ type, pattern, log }`.
  * @returns {Promise<Array<object>>}
  */
-export async function readTrials( { jobDir, arms, verify } ) {
+export async function readTrials( { jobDir, arms, verify, stopAtTurnLimit = false, turnLimitError = null } ) {
 	const trials = [];
 	let entries = [];
 
@@ -198,9 +204,9 @@ export async function readTrials( { jobDir, arms, verify } ) {
 		const skills = ( result.config?.agent?.skills ?? [] ).map( path => upath.resolve( path ) );
 		const arm = arms.find( ( { skillsDir } ) => skillsDir ? skills.includes( upath.resolve( skillsDir ) ) : !skills.length )?.arm;
 		const exception = result.exception_info;
-		const valid = verify ?
-			result.reward_valid === true :
-			!exception || exception.policy?.has_valid_reward === true;
+		const expectedStop = Boolean( exception ) && stopAtTurnLimit && await isTurnLimitError( dir, exception, turnLimitError );
+		const hasRewards = !verify || Object.keys( result.verifier_result?.rewards ?? {} ).length > 0;
+		const valid = hasRewards && ( !exception || expectedStop );
 
 		trials.push( {
 			name: entry.name,
@@ -218,6 +224,25 @@ export async function readTrials( { jobDir, arms, verify } ) {
 	}
 
 	return trials.sort( ( a, b ) => String( a.startedAt ).localeCompare( String( b.startedAt ) ) );
+}
+
+async function isTurnLimitError( dir, exception, turnLimitError ) {
+	if ( !turnLimitError || exception.exception_type !== turnLimitError.type ) {
+		return false;
+	}
+
+	const pattern = new RegExp( turnLimitError.pattern );
+
+	if ( pattern.test( String( exception.exception_message ) ) ) {
+		return true;
+	}
+
+	// Harbor keeps only the end of the output in the message, so the result of the agent can be only in its log.
+	try {
+		return Boolean( turnLimitError.log ) && pattern.test( await fs.readFile( upath.join( dir, turnLimitError.log ), 'utf8' ) );
+	} catch {
+		return false;
+	}
 }
 
 function describeProblem( result, verify ) {
