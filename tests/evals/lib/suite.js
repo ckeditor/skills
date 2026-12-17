@@ -58,7 +58,9 @@ describe( 'evals/scripts/lib/suite', () => {
 					'checks:',
 					'  c1: { type: other, direction: lower, role: alarm, kind: skill-call, skill: s, expect: called, tasks: [ a ] }',
 					'  c2: { type: metric, direction: higher, role: alarm, kind: metric, metric: turns, tasks: [ a ] }',
-					'  c3: { type: pass-fail, direction: lower, role: signal, kind: judge, rubric: none.md, input: final-message, tasks: [ b ] }'
+					'  c3: { type: pass-fail, direction: lower, role: signal, kind: judge, rubric: none.md, input: final-message, tasks: [ b ] }',
+					'  c4: { type: pass-fail, direction: lower, role: signal, kind: docs-fetches, origins: [ "https://a.b/docs" ], pathPattern: "^/", tasks: [ a ] }',
+					'  c5: { type: pass-fail, direction: lower, role: signal, kind: docs-fetches, origins: [ "https://a.b" ], tasks: [ a ] }'
 				].join( '\n' )
 			} );
 
@@ -74,6 +76,8 @@ describe( 'evals/scripts/lib/suite', () => {
 			expect( error.message ).to.contain( 'The check "c2" is a metric. A metric can only be a signal' );
 			expect( error.message ).to.contain( 'The check "c3" lists the task "b", which is in no group.' );
 			expect( error.message ).to.contain( 'The check "c3" uses the rubric "none.md", which does not exist.' );
+			expect( error.message ).to.contain( 'The check "c4" needs `origins` as a list of origins without a path' );
+			expect( error.message ).to.contain( 'The check "c5" needs the parameter `pathPattern`.' );
 		} );
 	} );
 

@@ -184,7 +184,28 @@ describe( 'evals/scripts/checks', () => {
 				[ 'moved.md', 301, false, 'shell' ],
 				[ 'missing.md', 404, false, 'shell' ]
 			] );
-			expect( probe ).to.have.been.calledWith( 'https://ckeditor.com/docs/moved.md', { follow: false } );
+			expect( probe ).to.have.been.calledWith( 'https://ckeditor.com/docs/moved.md', { follow: false, origins: [ 'https://ckeditor.com' ] } );
+		} );
+
+		it( 'should count and repeat only the fetches of the docs origins', async () => {
+			const trial = makeS1Trial( 'good' );
+			const probe = vi.fn( async () => 200 );
+
+			trial.trajectory = makeTrajectory( [
+				{ tool: 'WebFetch', arguments: { url: 'https://other.example/ckeditor.com/docs/a.md' }, metadata: { code: 200 } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://other.example/ckeditor.com/docs/a.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://ckeditor.com@other.example/docs/a.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://ckeditor.com.other.example/docs/a.md' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL http://169.254.169.254/latest/ckeditor.com/docs/' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://ckeditor.com/blog/ckeditor.com/docs/' } },
+				{ tool: 'Bash', arguments: { command: 'curl -sL https://ckeditor.com/docs/b.md' } }
+			] );
+
+			const outcome = ( await evaluateChecks( { suite, agentTrajectory: CLAUDE_CODE_TRAJECTORY, trial, judge: null, probe } ) )[ 'docs-fetch-ok' ];
+
+			expect( outcome ).to.include( { passed: 1, total: 1 } );
+			expect( probe ).toHaveBeenCalledTimes( 1 );
+			expect( probe ).toHaveBeenCalledWith( 'https://ckeditor.com/docs/b.md', { follow: true, origins: [ 'https://ckeditor.com' ] } );
 		} );
 
 		it( 'should give an error when the run has shell fetches, but the probe is missing or fails', async () => {

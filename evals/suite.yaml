@@ -293,7 +293,10 @@ checks:
     direction: lower
     role: signal
     kind: docs-fetches
-    urlPattern: 'ckeditor\.com/(?:docs/|llms)'
+    # The check counts a fetch only when the origin of its URL is in this list. It repeats only the requests to these
+    # origins, also after a redirect, because it runs outside the network limits of the task.
+    origins: [https://ckeditor.com]
+    pathPattern: '^/(?:docs/|llms)'
     tasks: [s1-react-blog]
 
   output-tokens:

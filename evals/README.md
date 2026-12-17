@@ -166,7 +166,7 @@ Thus a change of the model, the agent version, or the suite makes the next batch
 | `file-pattern` | `file`, `pattern`, `expect` (`match` or `no-match`) | The file of the project after the run matches the pattern, or does not match it. |
 | `verifier-reward` | `reward` | The verifier of the task gave the reward 1. |
 | `judge` | `rubric` (a file in `judges/`), `input` (`final-message` or `file:<path>`) | The majority of the votes of the LLM judge is PASS. |
-| `docs-fetches` | `urlPattern` | A fetch of a matching URL succeeded. It counts each fetch. The trajectory has no HTTP status of a `curl` or `wget` command, so the check repeats such a fetch after the run, with the same redirect behavior and without the tracking parameters. |
+| `docs-fetches` | `origins`, `pathPattern` | A fetch of a docs URL succeeded: its origin is in `origins`, and its path matches `pathPattern`. It counts each fetch. The trajectory has no HTTP status of a `curl` or `wget` command, so the check repeats such a fetch after the run, with the same redirect behavior and without the tracking parameters. The repeated request goes only to `origins`, also after a redirect, because it runs outside the network limits of the task. |
 | `metric` | `metric` (`output-tokens`, `total-tokens`, `turns`, or `minutes`) | A metric does not pass or fail. |
 
 A new check changes the baseline key, so the next run on `master` runs the baselines again.

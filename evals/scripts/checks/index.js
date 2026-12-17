@@ -81,17 +81,16 @@ async function evaluateCheck( { check, agentTrajectory, trial, calls, judge, pro
 		}
 
 		case 'docs-fetches': {
-			const pattern = new RegExp( check.urlPattern );
 			const fetches = findWebFetches( requireCalls( calls ), agentTrajectory )
-				.filter( ( { url } ) => pattern.test( url ) )
+				.filter( ( { url } ) => isDocsUrl( check, url ) )
 				.map( fetch => ( { ...fetch, tool: 'web-fetch' } ) );
 
-			for ( const { url, follow } of findShellFetches( calls, agentTrajectory ).filter( ( { url } ) => pattern.test( url ) ) ) {
+			for ( const { url, follow } of findShellFetches( calls, agentTrajectory ).filter( ( { url } ) => isDocsUrl( check, url ) ) ) {
 				if ( !probe ) {
 					throw new Error( 'The run fetched docs with shell commands, but the check has no HTTP probe.' );
 				}
 
-				const status = await probe( url, { follow } );
+				const status = await probe( url, { follow, origins: check.origins } );
 
 				// Without redirects, a redirect status means that the agent got no page.
 				fetches.push( { url, status, ok: status >= 200 && status < 300, tool: 'shell' } );
@@ -198,4 +197,18 @@ function requireNumber( value, message ) {
 	}
 
 	return value;
+}
+
+// The origin must be equal, because a pattern on the whole URL also matches a docs URL in the path or in the user name
+// of another host.
+function isDocsUrl( check, url ) {
+	let parsed;
+
+	try {
+		parsed = new URL( url );
+	} catch {
+		return false;
+	}
+
+	return check.origins.includes( parsed.origin ) && new RegExp( check.pathPattern ).test( parsed.pathname );
 }

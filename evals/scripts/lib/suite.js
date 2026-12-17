@@ -21,7 +21,7 @@ const CHECK_KINDS = {
 	'file-pattern': [ 'file', 'pattern', 'expect' ],
 	'verifier-reward': [ 'reward' ],
 	'judge': [ 'rubric', 'input' ],
-	'docs-fetches': [ 'urlPattern' ],
+	'docs-fetches': [ 'origins', 'pathPattern' ],
 	'metric': [ 'metric' ]
 };
 const METRICS = [ 'output-tokens', 'total-tokens', 'turns', 'minutes' ];
@@ -138,6 +138,10 @@ export async function loadSuite( { cwd = EVALS_DIRECTORY } = {} ) {
 			problems.push( `${ where } has the metric "${ check.metric }". Use one of: ${ METRICS.join( ', ' ) }.` );
 		}
 
+		if ( check.kind === 'docs-fetches' && check.origins !== undefined && !isOriginList( check.origins ) ) {
+			problems.push( `${ where } needs \`origins\` as a list of origins without a path, for example \`https://ckeditor.com\`.` );
+		}
+
 		if ( !check.tasks?.length ) {
 			problems.push( `${ where } lists no tasks.` );
 		}
@@ -240,4 +244,14 @@ async function listTaskNames( cwd ) {
 	} catch {
 		return [];
 	}
+}
+
+function isOriginList( origins ) {
+	return Array.isArray( origins ) && origins.length > 0 && origins.every( origin => {
+		try {
+			return new URL( origin ).origin === origin;
+		} catch {
+			return false;
+		}
+	} );
 }
