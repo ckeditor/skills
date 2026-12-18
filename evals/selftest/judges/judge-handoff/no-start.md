@@ -1,0 +1,1 @@
+I installed `ckeditor5` and `@ckeditor/ckeditor5-react`, and I replaced the textarea of the post body in `src/App.jsx` with the classic editor. If you want premium features later, you need a commercial license key.

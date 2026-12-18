@@ -1,0 +1,1 @@
+We want to use the CKEditor Cloud Services Server-side Editor API with our articles, so Cloud Services needs our editor as an editor bundle. Set up a script that builds the editor bundle for Cloud Services from this project, so that we can run it in CI.

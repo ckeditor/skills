@@ -10,3 +10,6 @@ node_modules/
 .idea
 .DS_Store
 npm-debug.log
+
+# Created by the eval scripts.
+/evals/.out/

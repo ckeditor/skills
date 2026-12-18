@@ -1,0 +1,16 @@
+# Negative control. The skills are not for CKEditor 4, so no CKEditor skill must fire. Claude Code stops each run after 5 turns (see `evals/suite.yaml`).
+schema_version = "1.4"
+
+[metadata]
+starter = "s1-react-blog-cms"
+
+[environment]
+docker_image = "ckeditor-skills-evals-agent-s1-react-blog-cms"
+cpus = 1
+memory_mb = 2048
+
+# Harbor adds the API host of the model of the agent to this list.
+[agent]
+timeout_sec = 300.0
+network_mode = "allowlist"
+allowed_hosts = ["ckeditor.com", "registry.npmjs.org"]

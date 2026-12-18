@@ -1,0 +1,32 @@
+# S1 of the manual evals: add CKEditor 5 to the post body of a React blog admin (React, Vite, and npm).
+schema_version = "1.4"
+
+[metadata]
+starter = "s1-react-blog-cms"
+
+[environment]
+docker_image = "ckeditor-skills-evals-agent-s1-react-blog-cms"
+cpus = 2
+memory_mb = 4096
+
+# Harbor adds the API host of the model of the agent to this list.
+[agent]
+timeout_sec = 1800.0
+network_mode = "allowlist"
+allowed_hosts = ["ckeditor.com", "registry.npmjs.org"]
+
+[verifier]
+timeout_sec = 900.0
+
+# The verifier builds the project in its own container, from `tests/Dockerfile`. Thus the agent cannot see Chromium or the
+# checks.
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+network_mode = "allowlist"
+allowed_hosts = ["registry.npmjs.org"]
+
+# The project of the agent goes to the verifier and to the results on the host.
+[[artifacts]]
+source = "/app"
+exclude = ["node_modules", ".git", "dist"]
