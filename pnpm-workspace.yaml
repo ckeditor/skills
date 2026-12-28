@@ -10,6 +10,8 @@ allowBuilds:
 overrides:
   'glob@^13': '^14.0.3'
   'minimatch@^10': '^11.0.3'
+  'pacote@^21>@npmcli/run-script@^10': '^11.0.1'
+  'pacote@^21>tar@^7': '^8.2.1'
 
 autoDedupe: true
 verifyDepsBeforeRun: false
